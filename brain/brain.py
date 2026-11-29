@@ -31,7 +31,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 MODELS_DIR = BASE_DIR / "models"
 TEMP_DIR = BASE_DIR / "temp"
 
-YOLO_MODEL_PATH = MODELS_DIR / "yolo" / "yolo11s.pt"
+YOLO_MODEL_PATH = MODELS_DIR / "yolo" / "yolo11n.pt"
 INPUT_PATH = TEMP_DIR / "edith_input.jpg"
 
 # ==========================================
@@ -58,12 +58,16 @@ YOLO_IMAGE_SIZE = 640
 load_dotenv(BASE_DIR / ".env")
 
 CAMERA_URL = os.getenv("CAMERA_URL")
+LOCAL_IMAGE_PATH = os.getenv("EDITH_IMAGE_PATH")
 
-# Persistent HTTP connection to the ESP32-CAM.
+# HTTP client for ESP32-CAM snapshot requests.
 CAMERA_SESSION = requests.Session()
 
 CAMERA_SESSION.headers.update({
-    "Connection": "keep-alive"
+    # ESP32-CAM's small HTTP server is more reliable when each snapshot
+    # request closes cleanly instead of reusing an idle keep-alive socket.
+    "Connection": "close",
+    "Cache-Control": "no-cache",
 })
 
 TEMP_DIR.mkdir(parents=True, exist_ok=True)
@@ -105,11 +109,60 @@ def release_torch_memory(device):
 
 
 
+def capture_local_image():
+    """Load a local image for Mac-only development without an ESP32-CAM."""
+    global CURRENT_MEMORY_ID
+
+    if not LOCAL_IMAGE_PATH:
+        raise ValueError("EDITH_IMAGE_PATH is not configured in .env")
+
+    image_path = Path(LOCAL_IMAGE_PATH).expanduser()
+
+    if not image_path.is_file():
+        raise FileNotFoundError(
+            f"Local test image does not exist: {image_path}"
+        )
+
+    with Image.open(image_path) as source:
+        image = source.convert("RGB")
+
+    try:
+        width, height = image.size
+        buffer = BytesIO()
+        image.save(buffer, format="JPEG", quality=92)
+        image_bytes = buffer.getvalue()
+    finally:
+        image.close()
+
+    INPUT_PATH.write_bytes(image_bytes)
+
+    try:
+        CURRENT_MEMORY_ID = memory.save_visual_memory(
+            image_bytes,
+            source="local_test"
+        )
+    except Exception as error:
+        CURRENT_MEMORY_ID = None
+        print("[EDITH MEMORY] Could not archive local test image:", error)
+
+    print(f"[EDITH] Using local test image: {image_path}")
+    print(f"[EDITH] Image dimensions: {width} x {height}")
+    print(f"[EDITH] Image size: {len(image_bytes)} bytes")
+
+    if CURRENT_MEMORY_ID is not None:
+        print(f"[EDITH MEMORY] Memory ID: {CURRENT_MEMORY_ID}")
+
+    return image_bytes
+
+
 def capture_image():
 
     global CURRENT_MEMORY_ID
 
     CURRENT_MEMORY_ID = None
+
+    if LOCAL_IMAGE_PATH:
+        return capture_local_image()
 
     print("\n[EDITH] Connecting to camera...")
 
@@ -134,8 +187,8 @@ def capture_image():
 
             with CAMERA_SESSION.get(
                     CAMERA_URL,
-                    timeout=(5, 15),
-                    stream=True
+                    timeout=(5, 12),
+                    stream=False
             ) as response:
 
                 response.raise_for_status()
@@ -244,7 +297,7 @@ def detect_objects(image):
     device = get_device()
 
     print("[EDITH] Selected device:", device)
-    print("[EDITH] Loading YOLO11s...")
+    print("[EDITH] Loading YOLO11n...")
 
     model = None
     results = None
