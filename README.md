@@ -16,7 +16,7 @@ EDITH is an experimental smart-glasses project designed to let a wearer ask ques
 
 The system combines an **ESP32-CAM**, an **ESP32 DevKit with an I²S microphone**, and a **Mac-based Python application**. The computer handles AI inference, speech processing, conversation routing, and persistent memory. Gemini Live provides cloud-based conversational and visual understanding, while YOLO and Moondream provide local computer-vision capabilities.
 
-> **Project status:** Active engineering prototype. Hardware and software capabilities are at different stages of testing. This is not a certified assistive, safety, medical, or navigation device.
+> **Project status:** Working student-built prototype; demonstrated at a science fair and awarded **2nd place**. EDITH remains an experimental system, not a certified assistive, safety, medical, or navigation device.
 
 ---
 
@@ -154,9 +154,9 @@ The live Gemini camera reader and the local image-capture path are separate read
 |---|---|---|
 | AI-Thinker ESP32-CAM | Camera capture and Wi-Fi image streaming | Camera firmware and stream tested |
 | ESP32 DevKit V1 | Microphone transport and speaker-audio receiver | Firmware communication paths tested |
-| INMP441 | I²S digital microphone | Microphone input tested |
-| MAX98357A | I²S audio amplifier | Correct module / final installation pending |
-| 4 Ω, 3 W speaker | Audio output | Final physical playback not yet verified |
+| INMP441 | I²S digital microphone | Working voice input for EDITH |
+| MAX98357A | I²S audio amplifier | Integrated into the working audio-output system |
+| 4 Ω, 3 W speaker | Audio output | Spoken responses demonstrated through the speaker |
 | Battery and power circuitry | Portable power | Power/boost assembly prepared |
 
 The battery is intended to be carried separately rather than mounted directly on the glasses. The final wearable assembly and its power arrangement must be checked before use.
@@ -177,7 +177,19 @@ These images document parts of the electronics prototype and circuit design. The
   <em>Electronics circuit reference diagram.</em>
 </p>
 
-A photograph of the completed glasses assembly can be added here after the final camera, microphone, wiring, battery arrangement, and speaker assembly have been mounted.
+### Completed glasses and science-fair display
+
+The following photographs document the assembled wearable prototype and the science-fair presentation board. The front view shows the ESP32-CAM mounted centrally above the bridge of the glasses, with its lens facing forward. The side view shows the profile of the camera mount and the small circular module attached to a temple. The science-fair board records the project's purpose, materials, procedure, accessibility goals, hypothesis, results, and conclusion.
+
+<p align="center">
+  <img src="docs/images/edith-front-view.png" alt="Front view of the EDITH smart-glasses prototype" width="32%">
+  <img src="docs/images/edith-side-view.png" alt="Side view of the EDITH smart-glasses prototype" width="32%">
+  <img src="docs/images/edith-science-fair-board.jpg" alt="EDITH AI Glasses science-fair project display board" width="32%">
+  <br>
+  <em>EDITH wearable prototype and science-fair display.</em>
+</p>
+
+The close-up electronics photographs and detailed battery/power-management arrangement will be added in a later documentation update.
 
 ### ESP32 DevKit pin configuration
 
@@ -578,9 +590,9 @@ This project is actively developed. The following distinctions are important:
 | SQLite memory | Integrated and exercised |
 | Visual tracking and event logging | Implemented as a separate runner |
 | ESP32-CAM capture and streaming | Firmware path tested during prototype development |
-| ESP32 microphone UDP path | Tested during prototype development |
-| ESP32 speaker UDP/I²S path | Receiver path tested; final physical playback not yet verified |
-| Completed wearable assembly | Still requires final physical verification |
+| ESP32 microphone UDP path | Working microphone input and speech interaction demonstrated |
+| ESP32 speaker UDP/I²S path | Working audio-output path; spoken responses demonstrated |
+| Completed wearable assembly | Assembled and demonstrated at the science fair |
 
 A successful connection or a log stating that frames were sent does not, by itself, prove that a model understood the image. Visual answers must be checked against the actual camera image.
 
@@ -658,9 +670,16 @@ The following are development goals, not claims that the features are already co
 - [x] Standalone YOLO/ByteTrack visual event tracking.
 - [ ] Improve intent-aware coordination between YOLO, Gemini, and Moondream.
 - [ ] Verify robust visual question answering across varied scenes.
-- [ ] Complete and verify the physical speaker/amplifier path.
-- [ ] Finalise and test the wearable assembly and power management.
-- [ ] Run a complete end-to-end demonstration rehearsal.
+- [x] Complete the speaker/amplifier path and demonstrate spoken responses.
+- [x] Assemble and demonstrate the wearable prototype.
+- [x] Present EDITH at the science fair and achieve 2nd place.
+- [ ] Publish close-up electronics documentation and the verified battery/power-management arrangement.
+
+---
+
+## Science-fair recognition
+
+EDITH was presented as a science-fair project and received **2nd place**. The demonstration brought together the wearable camera assembly, voice interaction, AI-based visual understanding, and the supporting software and hardware systems. The display-board photograph is included above; detailed component and power photographs will be added when available.
 
 ---
 
