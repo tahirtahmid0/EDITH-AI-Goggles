@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-active%20prototype-orange" alt="Project status: active prototype">
+  <img src="https://img.shields.io/badge/status-science%20fair%20-%202nd%20place-brightgreen" alt="Project status: active prototype">
   <img src="https://img.shields.io/badge/python-3.12-blue" alt="Python 3.12">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Apple%20Silicon-lightgrey" alt="macOS Apple Silicon">
   <img src="https://img.shields.io/badge/vision-YOLO11%20%2B%20Moondream-green" alt="YOLO11 and Moondream">
@@ -179,14 +179,12 @@ These images document parts of the electronics prototype and circuit design. The
 
 ### Completed glasses and science-fair display
 
-The following photographs document the assembled wearable prototype and the science-fair presentation board. The front view shows the ESP32-CAM mounted centrally above the bridge of the glasses, with its lens facing forward. The side view shows the profile of the camera mount and the small circular module attached to a temple. The science-fair board records the project's purpose, materials, procedure, accessibility goals, hypothesis, results, and conclusion.
+The science-fair display board records the project's purpose, materials, procedure, accessibility goals, hypothesis, results, and conclusion. Photographs of the wearable glasses were shared during documentation and can be added to the repository in a later image update.
 
 <p align="center">
-  <img src="docs/images/edith-front-view.png" alt="Front view of the EDITH smart-glasses prototype" width="32%">
-  <img src="docs/images/edith-side-view.png" alt="Side view of the EDITH smart-glasses prototype" width="32%">
-  <img src="docs/images/edith-science-fair-board.jpg" alt="EDITH AI Glasses science-fair project display board" width="32%">
+  <img src="docs/images/edith-science-fair-board.jpg" alt="EDITH AI Glasses science-fair project display board" width="720">
   <br>
-  <em>EDITH wearable prototype and science-fair display.</em>
+  <em>EDITH AI Glasses science-fair display board.</em>
 </p>
 
 The close-up electronics photographs and detailed battery/power-management arrangement will be added in a later documentation update.
