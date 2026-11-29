@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-science%20fair%20-%202nd%20place-brightgreen" alt="Project status: active prototype">
+  <img src="https://img.shields.io/badge/status-science%20fair%20-%202nd%20place-brightgreen" alt="Project status: science fair second place">
   <img src="https://img.shields.io/badge/python-3.12-blue" alt="Python 3.12">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Apple%20Silicon-lightgrey" alt="macOS Apple Silicon">
   <img src="https://img.shields.io/badge/vision-YOLO11%20%2B%20Moondream-green" alt="YOLO11 and Moondream">
