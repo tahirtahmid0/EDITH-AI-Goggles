@@ -79,8 +79,18 @@ STOP_THRESHOLD = 0.25
 START_CHUNKS = 3
 STOP_CHUNKS = 25
 
-# Every microphone command must begin with this exact wake phrase.
+# Every microphone command must begin with this wake phrase unless
+# EDITH_WAKE_WORD=false. After a wake, follow-up commands are accepted
+# without repeating the phrase for EDITH_WAKE_WINDOW_SECONDS.
 WAKE_PHRASE = "hey edith"
+WAKE_WORD_REQUIRED = os.getenv("EDITH_WAKE_WORD", "true").strip().lower() not in (
+    "0", "false", "no", "off"
+)
+try:
+    WAKE_WINDOW_SECONDS = max(0, float(os.getenv("EDITH_WAKE_WINDOW_SECONDS", "20")))
+except ValueError:
+    WAKE_WINDOW_SECONDS = 20.0
+_wake_open_until = 0.0
 
 # Keep approximately 256 ms before speech detection.
 PRE_ROLL_CHUNKS = 8
@@ -565,11 +575,43 @@ def is_visual_question(command):
     return (
         any(phrase in normalised for phrase in _SCENE_DESCRIPTION_PHRASES)
         or any(marker in normalised for marker in _VISUAL_QUESTION_MARKERS)
+        or is_read_request(normalised)
+    )
+
+
+_READ_TEXT_PHRASES = (
+    "read this", "read that", "read the", "read it", "read what",
+    "what does it say", "what does this say", "what does that say",
+    "what does the sign say", "what does the label say",
+    "what's written", "what is written", "any text", "read text",
+)
+
+
+def is_read_request(command):
+    """Return True when the user wants visible text read aloud."""
+    normalised = command.lower().strip()
+    return any(phrase in normalised for phrase in _READ_TEXT_PHRASES)
+
+
+def build_read_prompt(command):
+    """Ask Gemini to read visible text faithfully instead of describing the scene."""
+    return (
+        f"The user said: {command}\n"
+        "Read aloud the text that is clearly visible in the camera view "
+        "(signs, labels, packaging, screens, pages). Start with the most "
+        "prominent or closest text. Read it exactly as written; do not "
+        "paraphrase. If text is blurry or cut off, say which part you could "
+        "not read. If no text is visible, say so. Never guess at words, "
+        "doses or numbers you cannot read clearly."
     )
 
 
 def answer_live_visual_question(command, audio_data=None, precomputed_result=None):
     """Answer a visual question with Gemini; fall back to local YOLO objects."""
+    reading = is_read_request(command) and precomputed_result is None
+    if reading:
+        command = build_read_prompt(command)
+
     if precomputed_result is not None or _GEMINI_ASSISTANT is not None:
         if answer_with_gemini(
             command,
@@ -577,6 +619,13 @@ def answer_live_visual_question(command, audio_data=None, precomputed_result=Non
             precomputed_result=precomputed_result,
         ):
             return
+
+    if reading:
+        respond(
+            "I can't read text right now because my main vision model "
+            "is unavailable."
+        )
+        return
 
     print("[EDITH] Gemini unavailable for a visual question; using YOLO:", command)
 
@@ -1611,7 +1660,7 @@ _GEMINI_TRANSCRIPTION_CLIENT = None
 
 
 def transcription_worker():
-    global last_activity_time
+    global last_activity_time, _wake_open_until
 
     print("[EDITH] Speech recognition worker started.")
 
@@ -1686,11 +1735,26 @@ def transcription_worker():
                 print("[EDITH] No speech recognised.")
             print("================================\n")
 
+            command = None
             if text:
-                # TEMPORARY RECOVERY MODE: process every recognised utterance
-                # directly; do not require the "Hey EDITH" wake phrase.
-                command = text.strip()
-                print(f"[EDITH] Accepted command (wake phrase disabled): {command}")
+                if not WAKE_WORD_REQUIRED:
+                    command = text.strip()
+                else:
+                    wake_command = extract_wake_command(text)
+                    if wake_command is not None:
+                        _wake_open_until = time.monotonic() + WAKE_WINDOW_SECONDS
+                        command = wake_command
+                        if not command:
+                            print("[EDITH] Wake phrase heard; waiting for a command.")
+                            speak("Yes?")
+                    elif time.monotonic() < _wake_open_until:
+                        command = text.strip()
+                        _wake_open_until = time.monotonic() + WAKE_WINDOW_SECONDS
+                    else:
+                        print("[EDITH] Ignored speech without the wake phrase.")
+
+            if command:
+                print(f"[EDITH] Accepted command: {command}")
                 try:
                     vision.memory.save_conversation(
                         role="user",
@@ -1814,7 +1878,10 @@ def main(vad_model):
 
     print("[EDITH] Silero VAD ready!")
     print("[EDITH] Balanced noise filter enabled (100 Hz high-pass).")
-    print("[EDITH] Wake phrase disabled; recognised speech is processed directly.")
+    if WAKE_WORD_REQUIRED:
+        print(f'[EDITH] Say "{WAKE_PHRASE.title()}" before a command.')
+    else:
+        print("[EDITH] Wake phrase disabled; recognised speech is processed directly.")
     print("[EDITH] Listening continuously through the MacBook microphone.")
 
     # ======================================

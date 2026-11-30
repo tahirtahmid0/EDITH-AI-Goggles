@@ -446,6 +446,8 @@ Type a command at the `[YOU]` prompt. Type `exit`, `quit`, or `stop` to close th
 
 ### Hardware listening mode
 
+By default, say **"Hey EDITH"** before a command (for example, "Hey EDITH, read this"). After a wake, follow-up commands are accepted for 20 seconds without repeating it. Speech without the wake phrase is ignored. Set `EDITH_WAKE_WORD=false` to process all speech, and `EDITH_WAKE_WINDOW_SECONDS` to change the follow-up window.
+
 Set `EDITH_DESKTOP_MODE=false`, configure the ESP32 network and audio settings, and run:
 
 ```bash
@@ -481,6 +483,7 @@ Try these in desktop mode with `EDITH_IMAGE_PATH` pointing to a suitable image:
 | `What did you see earlier?` | Local visual memory |
 | `Did anything move?` | Visual event memory |
 | `Remember that my laptop is silver` | Explicit memory confirmation flow |
+| `Read this` / `What does the label say?` | Gemini Live, instructed to read visible text exactly |
 
 The exact result depends on image quality, camera angle, model capabilities, network conditions, and the availability of the relevant AI service.
 
