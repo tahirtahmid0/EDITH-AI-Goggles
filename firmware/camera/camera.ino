@@ -171,17 +171,32 @@ bool startCamera() {
     sensor->set_vflip(sensor, 1);
     sensor->set_hmirror(sensor, 1);
 
-    // Neutral image adjustments.
+    // Image adjustments. Neutral values let auto exposure work properly;
+    // high brightness/saturation clip highlights ("washed out" in bright light).
     sensor->set_brightness(sensor, 0);
-    sensor->set_contrast(sensor, 0);
+    sensor->set_contrast(sensor, 1);
     sensor->set_saturation(sensor, 0);
     sensor->set_sharpness(sensor, 0);
 
-    // Automatic camera controls.
-    sensor->set_exposure_ctrl(sensor, 1);
-    sensor->set_gain_ctrl(sensor, 1);
+    // Automatic exposure: sensor AEC plus DSP AEC2, with a slight
+    // negative bias to protect highlights.
+    sensor->set_exposure_ctrl(sensor, 1);   // auto exposure time
+    sensor->set_aec2(sensor, 1);            // DSP auto exposure (better in bright scenes)
+    sensor->set_ae_level(sensor, -1);       // -2..+2 bias; lower = darker
+    sensor->set_gain_ctrl(sensor, 1);       // auto gain
+    sensor->set_gainceiling(sensor, GAINCEILING_4X);  // limit noise/brightness boost
+
+    // Automatic white balance.
     sensor->set_whitebal(sensor, 1);
     sensor->set_awb_gain(sensor, 1);
+    sensor->set_wb_mode(sensor, 0);         // 0 = auto
+
+    // Lens/pixel corrections for better colour and edges.
+    sensor->set_lenc(sensor, 1);            // lens shading correction
+    sensor->set_bpc(sensor, 1);             // black pixel correction
+    sensor->set_wpc(sensor, 1);             // white pixel correction
+    sensor->set_raw_gma(sensor, 1);         // gamma correction (limits highlight clipping)
+    sensor->set_dcw(sensor, 1);
 
     Serial.println();
     Serial.println("========== EDITH CAMERA SENSOR ==========");
@@ -373,6 +388,57 @@ static esp_err_t streamHandler(httpd_req_t* request) {
 }
 
 // ============================================================
+// LIVE CAMERA TUNING HANDLER
+// GET /control?var=ae_level&val=-2 ON PORT 80
+// Tune exposure/colour from a browser without reflashing.
+// Supported: brightness, contrast, saturation, ae_level (-2..2),
+// aec2, exposure_ctrl, gain_ctrl (0/1), gainceiling (0-6),
+// agc_gain (0-30, needs gain_ctrl=0), aec_value (0-1200, needs exposure_ctrl=0).
+// ============================================================
+
+static esp_err_t controlHandler(httpd_req_t* request) {
+    char query[96];
+    char var[32];
+    char val[16];
+
+    if (httpd_req_get_url_query_str(request, query, sizeof(query)) != ESP_OK ||
+        httpd_query_key_value(query, "var", var, sizeof(var)) != ESP_OK ||
+        httpd_query_key_value(query, "val", val, sizeof(val)) != ESP_OK) {
+        httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Use /control?var=NAME&val=NUMBER");
+        return ESP_FAIL;
+    }
+
+    sensor_t* sensor = esp_camera_sensor_get();
+    if (sensor == NULL) {
+        httpd_resp_send_500(request);
+        return ESP_FAIL;
+    }
+
+    int v = atoi(val);
+    int r = -1;
+
+    if      (!strcmp(var, "brightness"))    r = sensor->set_brightness(sensor, constrain(v, -2, 2));
+    else if (!strcmp(var, "contrast"))      r = sensor->set_contrast(sensor, constrain(v, -2, 2));
+    else if (!strcmp(var, "saturation"))    r = sensor->set_saturation(sensor, constrain(v, -2, 2));
+    else if (!strcmp(var, "ae_level"))      r = sensor->set_ae_level(sensor, constrain(v, -2, 2));
+    else if (!strcmp(var, "aec2"))          r = sensor->set_aec2(sensor, v ? 1 : 0);
+    else if (!strcmp(var, "exposure_ctrl")) r = sensor->set_exposure_ctrl(sensor, v ? 1 : 0);
+    else if (!strcmp(var, "gain_ctrl"))     r = sensor->set_gain_ctrl(sensor, v ? 1 : 0);
+    else if (!strcmp(var, "gainceiling"))   r = sensor->set_gainceiling(sensor, (gainceiling_t)constrain(v, 0, 6));
+    else if (!strcmp(var, "agc_gain"))      r = sensor->set_agc_gain(sensor, constrain(v, 0, 30));
+    else if (!strcmp(var, "aec_value"))     r = sensor->set_aec_value(sensor, constrain(v, 0, 1200));
+
+    if (r != 0) {
+        httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Unknown or failed setting");
+        return ESP_FAIL;
+    }
+
+    Serial.printf("[CONTROL] %s = %d\n", var, v);
+    httpd_resp_set_hdr(request, "Access-Control-Allow-Origin", "*");
+    return httpd_resp_send(request, "OK", HTTPD_RESP_USE_STRLEN);
+}
+
+// ============================================================
 // START CAPTURE SERVER - PORT 80
 // ============================================================
 
@@ -419,8 +485,16 @@ bool startCaptureServer() {
         return false;
     }
 
+    httpd_uri_t controlURI = {};
+    controlURI.uri = "/control";
+    controlURI.method = HTTP_GET;
+    controlURI.handler = controlHandler;
+    controlURI.user_ctx = NULL;
+    httpd_register_uri_handler(captureServer, &controlURI);
+
     Serial.println("[HTTP] Capture server ready on port 80.");
     Serial.println("[HTTP] Endpoint: /capture");
+    Serial.println("[HTTP] Tuning: /control?var=ae_level&val=-2");
 
     return true;
 }
