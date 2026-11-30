@@ -10,11 +10,11 @@
 // ==========================================
 
 // YOUR WIFI DETAILS
-const char* WIFI_SSID = "Tuhin";
-const char* WIFI_PASSWORD = "$019730$";
+const char* WIFI_SSID = "YOUR_WIFI_SSID";
+const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 
 // MACBOOK DETAILS
-const char* MAC_IP = "10.0.100.51";
+const char* MAC_IP = "YOUR_MAC_IP";
 const uint16_t UDP_PORT = 5005;
 
 // I2S MICROPHONE PINS

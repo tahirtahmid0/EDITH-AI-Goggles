@@ -12,6 +12,7 @@ import random
 import traceback
 import tempfile
 import atexit
+import shutil
 
 import re
 from visual_event_memory import load_events, search_events, get_recent_events
@@ -19,13 +20,17 @@ from datetime import datetime, date
 from pathlib import Path
 from collections import deque
 from silero_vad import load_silero_vad
+from dotenv import load_dotenv
+
+# Load .env before any module-level os.getenv() calls below.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 # ==========================================
 # EDITH - AUDIO OUTPUT (MACBOOK DEFAULT; ESP32 OPTIONAL)
 # ==========================================
 
-TTS_ESP32_IP = "10.0.100.41"
-TTS_ESP32_PORT = 5006
+TTS_ESP32_IP = os.getenv("EDITH_ESP32_SPEAKER_IP", "10.0.100.41")
+TTS_ESP32_PORT = int(os.getenv("EDITH_ESP32_SPEAKER_PORT", "5006"))
 
 TTS_SAMPLE_RATE = 16000
 TTS_CHANNELS = 1
@@ -33,7 +38,7 @@ TTS_SAMPLE_WIDTH = 2  # 16-bit PCM
 
 TTS_PACKET_BYTES = 640  # 20 ms of audio
 
-FFMPEG_PATH = "/opt/homebrew/bin/ffmpeg"
+FFMPEG_PATH = os.getenv("FFMPEG_PATH") or shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
 
 # ==========================================
 # EDITH - SILERO AUTOMATIC LISTENING

@@ -221,7 +221,7 @@ The microphone and speaker use separate I²S controllers in the current firmware
 | Speaker UDP listener | Port `5006` |
 | ESP32 speaker IP in current Python configuration | `10.0.100.41` |
 
-The speaker IP is currently configured directly in `brain/audio.py`. If the DevKit receives a different local IP address, update the configuration in the code before testing speaker output.
+The speaker IP defaults to `10.0.100.41` and can be changed without editing code by setting `EDITH_ESP32_SPEAKER_IP` (and optionally `EDITH_ESP32_SPEAKER_PORT`) in `.env`.
 
 ### ESP32-CAM configuration
 
@@ -280,7 +280,7 @@ EDITH-AI-Goggles/
 │   └── identity_manager.py      # Short-term visual identity matching
 ├── configs/
 │   └── trackers/                # ByteTrack configuration
-├── firmware/                    # ESP32 firmware sketches, if present
+├── firmware/                    # ESP32 sketches (enter your own Wi-Fi details before flashing)
 ├── models/
 │   └── yolo/                    # Local YOLO model weights
 ├── memory/                      # Local database, images and event log
@@ -290,6 +290,7 @@ EDITH-AI-Goggles/
 │   └── test_visual_event_memory.py
 ├── requirements.txt
 ├── requirements-gemini.txt
+├── .env.example                 # Configuration template
 ├── .env                         # Local configuration; never commit
 └── README.md
 ```
@@ -318,13 +319,6 @@ git clone git@github.com:tahirtahmid0/EDITH-AI-Goggles.git
 cd EDITH-AI-Goggles
 ```
 
-To work on the current integration branch:
-
-```bash
-git switch gemini-live-integration
-git pull origin gemini-live-integration
-```
-
 ### 2. Create and activate the Python environment
 
 On macOS with Python 3.12 installed:
@@ -351,7 +345,7 @@ python -m pip install -r requirements-gemini.txt
 
 ### 5. Configure environment variables
 
-Create a local `.env` file in the repository root. Add the settings needed for your chosen mode; examples are provided below.
+Copy the template and edit it: `cp .env.example .env`. Add the settings needed for your chosen mode; examples are provided below.
 
 ### 6. Add model weights
 
@@ -424,7 +418,7 @@ If Gemini is disabled or cannot connect, local command handlers remain available
 
 ### Output modes
 
-The `EDITH_TTS_OUTPUT` setting in `brain/audio.py` supports:
+The `EDITH_TTS_OUTPUT` setting supports:
 
 | Value | Behaviour |
 |---|---|
@@ -635,7 +629,7 @@ A successful connection or a log stating that frames were sent does not, by itse
 **The speaker is silent**
 
 - Confirm that the ESP32 DevKit is listening on UDP port `5006`.
-- Check the configured DevKit IP address in `brain/audio.py`.
+- Check `EDITH_ESP32_SPEAKER_IP` in `.env` matches the DevKit's current IP address.
 - Verify I²S wiring, amplifier power, speaker wiring, and the correct MAX98357A module.
 - UDP reception and I²S writes do not prove that the physical amplifier/speaker path works.
 

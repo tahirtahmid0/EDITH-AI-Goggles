@@ -37,3 +37,6 @@ memory/images/
 # Audio testing
 *.wav
 /.idea
+
+# Local Arduino secrets
+firmware/**/secrets.h
