@@ -2118,16 +2118,7 @@ def main(vad_model):
                     diagnostic_rms_sum / diagnostic_chunks
                     if diagnostic_chunks else 0.0
                 )
-                print(
-                    "[EDITH MIC DIAGNOSTIC] "
-                    f"Mac mic blocks={total_packets // 2} | "
-                    f"RMS={average_rms:.0f} | "
-                    f"raw peak={diagnostic_raw_peak} | "
-                    f"clipped={diagnostic_clipped_samples}/"
-                    f"{diagnostic_raw_sample_count} samples | "
-                    f"peak VAD={diagnostic_probability_max:.3f} | "
-                    f"threshold={START_THRESHOLD:.2f}"
-                )
+
                 last_diagnostic_time = now
                 diagnostic_chunks = 0
                 diagnostic_rms_sum = 0.0

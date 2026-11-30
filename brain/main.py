@@ -11,7 +11,6 @@ import memory
 # EDITH - CENTRAL CONTROLLER
 # ==========================================
 
-
 def main():
 
     print("========================================")
@@ -21,7 +20,6 @@ def main():
     startup_complete = False
 
     try:
-
         # ==================================
         # INITIALISE MEMORY DATABASE
         # ==================================

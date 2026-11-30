@@ -40,3 +40,9 @@ memory/images/
 
 # Local Arduino secrets
 firmware/**/secrets.h
+
+# Local testing scripts
+speaker.py
+test.py
+
+memory/visual_tracking_events.jsonl
