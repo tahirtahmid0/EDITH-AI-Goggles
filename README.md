@@ -8,13 +8,13 @@
   <img src="https://img.shields.io/badge/status-science%20fair%20-%202nd%20place-brightgreen" alt="Project status: science fair second place">
   <img src="https://img.shields.io/badge/python-3.12-blue" alt="Python 3.12">
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Apple%20Silicon-lightgrey" alt="macOS Apple Silicon">
-  <img src="https://img.shields.io/badge/vision-YOLO11%20%2B%20Moondream-green" alt="YOLO11 and Moondream">
+  <img src="https://img.shields.io/badge/vision-YOLO11%20%2B%20Gemini-green" alt="YOLO11 and Gemini">
   <img src="https://img.shields.io/badge/conversation-Gemini%20Live-4285F4" alt="Gemini Live">
 </p>
 
 EDITH is an experimental smart-glasses project designed to let a wearer ask questions about the world around them, interact with an AI assistant, and build a record of selected visual events and memories.
 
-The system combines an **ESP32-CAM**, an **ESP32 DevKit with an I²S microphone**, and a **Mac-based Python application**. The computer handles AI inference, speech processing, conversation routing, and persistent memory. Gemini Live provides cloud-based conversational and visual understanding, while YOLO and Moondream provide local computer-vision capabilities.
+The system combines an **ESP32-CAM**, an **ESP32 DevKit with an I²S microphone**, and a **Mac-based Python application**. The computer handles AI inference, speech processing, conversation routing, and persistent memory. Gemini Live provides cloud-based conversational and visual understanding, while YOLO provides fast, local object detection.
 
 > **Project status:** Working student-built prototype; demonstrated at a science fair and awarded **2nd place**. EDITH remains an experimental system, not a certified assistive, safety, medical, or navigation device.
 
@@ -48,7 +48,7 @@ The system combines an **ESP32-CAM**, an **ESP32 DevKit with an I²S microphone*
 - **Gemini Live conversational AI** — a persistent Live API session for natural-language questions, camera-grounded answers, and native audio responses.
 - **Continuous visual context** — EDITH sends camera frames to Gemini Live at approximately one frame per second.
 - **YOLO11 object detection** — identifies supported object classes and estimates their positions in the image.
-- **Moondream 2 local vision** — provides local image question-answering when Gemini is unavailable or cannot return a usable response.
+- **Local fallback** — if Gemini is unavailable, EDITH falls back to listing objects with YOLO.
 - **Voice interaction pipeline** — ESP32 microphone audio is transported to the Mac, segmented with Silero VAD, and transcribed with Whisper.
 - **Two output paths** — local macOS speech output during desktop development, and a UDP/I²S path prepared for the ESP32 speaker.
 - **Persistent SQLite memory** — stores conversations, visual-memory records, and explicit user-approved memories.
@@ -64,7 +64,7 @@ EDITH does not send every request to every model. Its command router selects a s
 | “What can you see?” / “Detect objects” | YOLO11 | Detects objects and reports their approximate image positions. |
 | “What colour is the hammer?” | Gemini Live | Answers a current-scene visual question using the streamed camera context. |
 | “Describe my surroundings.” | Gemini Live | Produces a concise description grounded in recent camera frames. |
-| Visual question when Gemini is unavailable | Moondream 2 | Captures an image and analyses it locally. |
+| Visual question when Gemini is unavailable | YOLO11 | Captures an image and lists detected objects with positions. |
 | “What did you see earlier?” | SQLite visual memory | Retrieves previously saved visual descriptions. |
 | “Remember that my laptop is silver.” | Explicit memory handler | Requests confirmation, then saves the memory locally. |
 | “Did anything move?” | Visual event memory | Searches the local tracking-event log. |
@@ -82,11 +82,11 @@ The main detection pipeline currently loads `models/yolo/yolo11n.pt`. The separa
 
 When enabled and connected, Gemini Live handles general conversation and current-scene visual questions. EDITH maintains a persistent session and sends camera frames as visual context. Text questions and recorded audio inputs are sent through the same ordered session-input path. Gemini can return text and native audio.
 
-**Moondream 2 — local visual fallback**
+**Local fallback**
 
-Moondream runs locally on the Mac through the project's PyTorch/Transformers stack. EDITH loads it lazily for a visual question when Gemini is unavailable or does not return a usable response. The model is released after an idle period and before YOLO detection to reduce memory pressure.
+Moondream was removed to cut memory use and fragile dependencies. If Gemini is unavailable, EDITH answers visual questions by listing objects found by YOLO, and says plainly that it is only listing objects.
 
-**Important:** this is the routing implemented in the current code, not a claim that all three models run simultaneously. The Mac has limited unified memory, so the application deliberately manages local model loading.
+**Important:** this is the routing implemented in the current code. The Mac has limited unified memory, so only YOLO runs locally.
 
 ### Current command-routing flow
 
@@ -98,7 +98,7 @@ flowchart TD
     D -->|Yes| E["YOLO11 detection"]
     D -->|No| F{"Current visual question?"}
     F -->|Yes| G["Gemini Live"]
-    G -->|No usable response| H["Moondream local fallback"]
+    G -->|No usable response| H["YOLO object-list fallback"]
     F -->|No| I["Gemini Live conversation"]
     I -->|Unavailable| J["Fallback response"]
 ```
@@ -118,7 +118,6 @@ flowchart TD
     MAC --> ROUTER["Command router"]
     ROUTER --> YOLO["YOLO11 · object detection"]
     ROUTER --> GEM["Gemini Live · conversation and vision"]
-    ROUTER --> MOON["Moondream 2 · local visual fallback"]
     ROUTER --> MEM["SQLite memory"]
     TRACK["YOLO + ByteTrack tracker"] --> EVENTS["JSONL visual event log"]
     ROUTER <--> MEM
@@ -138,7 +137,7 @@ flowchart TD
 | Local image capture | ESP32-CAM `/capture` endpoint → Python vision pipeline |
 | Microphone input | INMP441 → ESP32 DevKit → UDP `5005` → Silero VAD → Whisper |
 | Gemini audio request | Recognised utterance's original 16 kHz PCM audio → Gemini Live |
-| Local visual analysis | Captured image → YOLO11 or Moondream |
+| Local visual analysis | Captured image → YOLO11 |
 | Speaker output | Mac → UDP `5006` → ESP32 DevKit → I²S → amplifier → speaker |
 | Memory | Python application → SQLite database, image files, and JSONL event log |
 
@@ -247,7 +246,6 @@ The Python application uses `CAMERA_URL` for local image capture. Gemini Live ca
 | YOLO11n | Main object-detection model |
 | YOLO11s | Separate visual-tracking model |
 | Gemini Live API | Persistent conversational and visual AI |
-| Moondream 2 | Local image question-answering |
 | MLX Whisper | Speech-to-text on Apple Silicon |
 | Silero VAD | Voice activity detection |
 | SQLite | Structured local memory |
@@ -272,7 +270,7 @@ EDITH-AI-Goggles/
 │   ├── __init__.py
 │   ├── main.py                  # Central application entry point
 │   ├── audio.py                 # Audio pipeline and command routing
-│   ├── brain.py                 # Camera capture, YOLO and Moondream
+│   ├── brain.py                 # Camera capture and YOLO detection
 │   ├── gemini_live.py           # Persistent Gemini Live session
 │   ├── memory.py                # SQLite memory system
 │   ├── visual_event_memory.py   # Visual tracking event queries
@@ -361,7 +359,7 @@ The separate tracking runner expects:
 models/yolo/yolo11s.pt
 ```
 
-Moondream is loaded through its configured Hugging Face model ID and may download model files on first use. Ensure the Mac has enough free storage and memory.
+
 
 ### 7. Check the camera connection
 
@@ -477,9 +475,9 @@ Try these in desktop mode with `EDITH_IMAGE_PATH` pointing to a suitable image:
 | `Hello EDITH` | Local greeting |
 | `What can you see?` | YOLO object detection |
 | `Identify objects` | YOLO object detection |
-| `What colour is the object closest to the camera?` | Gemini Live, then Moondream if needed |
-| `Describe the scene` | Gemini Live, then Moondream if needed |
-| `What is beside the laptop?` | Gemini Live, then Moondream if needed |
+| `What colour is the object closest to the camera?` | Gemini Live, then YOLO object list if offline |
+| `Describe the scene` | Gemini Live, then YOLO object list if offline |
+| `What is beside the laptop?` | Gemini Live, then YOLO object list if offline |
 | `What did you see earlier?` | Local visual memory |
 | `Did anything move?` | Visual event memory |
 | `Remember that my laptop is silver` | Explicit memory confirmation flow |
@@ -532,9 +530,6 @@ The primary development computer has an Apple M1 chip and 8 GB of unified memory
 To reduce memory pressure:
 
 - Gemini Live is used as the primary cloud conversational model when enabled.
-- Moondream is loaded lazily rather than at application startup.
-- The Moondream session is released after its idle timeout.
-- The YOLO detection handler closes the Moondream session before loading YOLO.
 - The tracking engine runs independently and should not be started alongside other heavy local inference workloads on a memory-constrained machine unless performance has been checked.
 - Desktop mode avoids loading the Silero VAD model and does not require the physical microphone or speaker.
 
@@ -558,7 +553,7 @@ For an end-to-end hardware check, test each path separately:
 2. MJPEG stream stability and frame delivery.
 3. Gemini Live session startup and camera-grounded question answering.
 4. YOLO detection using a captured frame.
-5. Moondream local analysis and model unloading.
+5. Local YOLO fallback when Gemini is unavailable.
 6. Microphone audio transport and Whisper transcription.
 7. Speaker UDP reception and physical audio playback.
 8. SQLite memory saving and retrieval.
@@ -578,7 +573,7 @@ This project is actively developed. The following distinctions are important:
 | Gemini visual question response | Tested with a local image; answer quality still being improved |
 | Ordered Gemini session input | Implemented in the integration branch; continue end-to-end testing |
 | YOLO object detection | Integrated; model and image dependent |
-| Moondream local visual fallback | Integrated and exercised in desktop development |
+| Local YOLO fallback when Gemini is unavailable | Integrated |
 | SQLite memory | Integrated and exercised |
 | Visual tracking and event logging | Implemented as a separate runner |
 | ESP32-CAM capture and streaming | Firmware path tested during prototype development |
@@ -606,11 +601,10 @@ A successful connection or a log stating that frames were sent does not, by itse
 - In hardware mode, check the MJPEG stream URL and confirm frames are being read.
 - Remember that frame-sent logs do not guarantee successful visual interpretation.
 
-**Moondream or YOLO uses too much memory**
+**YOLO uses too much memory**
 
 - Close other memory-intensive applications.
 - Avoid running the standalone tracker at the same time as other local inference tasks.
-- Allow the Moondream session to unload before running YOLO.
 - Do not repeatedly load local models when Gemini can handle the request.
 
 **The camera is unreachable**
@@ -656,11 +650,11 @@ The following are development goals, not claims that the features are already co
 - [x] ESP32 microphone audio transport prototype.
 - [x] Python speech pipeline with Silero VAD and Whisper.
 - [x] YOLO-based object detection.
-- [x] Moondream local visual question answering.
+- [x] Moondream local visual question answering (since removed in favour of Gemini + YOLO).
 - [x] SQLite conversation and visual memory.
 - [x] Gemini Live persistent-session integration.
 - [x] Standalone YOLO/ByteTrack visual event tracking.
-- [ ] Improve intent-aware coordination between YOLO, Gemini, and Moondream.
+- [ ] Improve intent-aware coordination between YOLO and Gemini.
 - [ ] Verify robust visual question answering across varied scenes.
 - [x] Complete the speaker/amplifier path and demonstrate spoken responses.
 - [x] Assemble and demonstrate the wearable prototype.
@@ -679,7 +673,7 @@ EDITH was presented as a science-fair project and received **2nd place**. The de
 
 EDITH is a student engineering project built through experimentation across embedded systems, wireless communication, Python, machine learning, computer vision, speech processing, and AI integration.
 
-It brings together open-source tools and model ecosystems including Ultralytics, PyTorch, Hugging Face, MLX Whisper, Silero VAD, and the Google Gemini API.
+It brings together open-source tools and model ecosystems including Ultralytics, PyTorch, MLX Whisper, Silero VAD, and the Google Gemini API.
 
 <p align="center">
   <strong>EDITH — an experiment in making AI wearable.</strong>

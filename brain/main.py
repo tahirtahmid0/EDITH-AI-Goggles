@@ -87,11 +87,6 @@ def main():
         except Exception as error:
             print("[EDITH SHUTDOWN] Gemini cleanup failed:", error)
 
-        try:
-            audio.close_moondream_session()
-        except Exception as error:
-            print("[EDITH SHUTDOWN] Moondream cleanup failed:", error)
-
         if startup_complete:
             print("\n[EDITH] Session ended.")
         else:

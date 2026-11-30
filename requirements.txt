@@ -12,16 +12,6 @@ thop
 numpy
 Pillow>=11.0.0
 
-# Moondream 2 / Hugging Face model loading
-moondream==2.6.1
-transformers>=4.51.1
-accelerate>=1.10.0
-huggingface-hub==2.4.0
-kestrel==0.9.1
-kestrel-kernels==0.7.4
-kestrel-mps-torch-ext==0.1.2
-kestrel-native==0.1.8
-
 # Audio processing
 sounddevice
 silero-vad==6.2.3

@@ -117,8 +117,6 @@ VISION_SPEC.loader.exec_module(vision)
 capture_image = vision.capture_image
 detect_objects = vision.detect_objects
 display_results = vision.display_results
-MoondreamSession = vision.MoondreamSession
-understand_scene = vision.understand_scene
 
 audio_queue = queue.Queue(maxsize=3)
 
@@ -384,137 +382,13 @@ def respond(text, audio_data=None):
 
 
 # ==========================================
-# MANAGED MOONDREAM SESSION
+# LOCAL OBJECT DETECTION (YOLO)
 # ==========================================
-
-_MOONDREAM_LOCK = threading.RLock()
-_MOONDREAM_SESSION = None
-_MOONDREAM_UNLOAD_TIMER = None
-
-try:
-    MOONDREAM_IDLE_SECONDS = max(
-        15,
-        int(os.getenv("EDITH_MOONDREAM_IDLE_SECONDS", "120"))
-    )
-except ValueError:
-    MOONDREAM_IDLE_SECONDS = 120
-
-
-def close_moondream_session():
-    """Release Moondream safely when idle or before loading YOLO."""
-    global _MOONDREAM_SESSION, _MOONDREAM_UNLOAD_TIMER
-
-    with _MOONDREAM_LOCK:
-        if _MOONDREAM_UNLOAD_TIMER is not None:
-            _MOONDREAM_UNLOAD_TIMER.cancel()
-            _MOONDREAM_UNLOAD_TIMER = None
-
-        session = _MOONDREAM_SESSION
-        _MOONDREAM_SESSION = None
-
-        if session is not None:
-            print("[EDITH] Releasing cached Moondream session...")
-            session.close()
-
-
-def _get_moondream_session():
-    global _MOONDREAM_SESSION
-
-    if _MOONDREAM_SESSION is None:
-        print("[EDITH] Creating a lazy Moondream session...")
-        _MOONDREAM_SESSION = MoondreamSession()
-
-    return _MOONDREAM_SESSION
-
-
-def _schedule_moondream_unload():
-    global _MOONDREAM_UNLOAD_TIMER
-
-    if _MOONDREAM_UNLOAD_TIMER is not None:
-        _MOONDREAM_UNLOAD_TIMER.cancel()
-
-    _MOONDREAM_UNLOAD_TIMER = threading.Timer(
-        MOONDREAM_IDLE_SECONDS,
-        close_moondream_session
-    )
-    _MOONDREAM_UNLOAD_TIMER.daemon = True
-    _MOONDREAM_UNLOAD_TIMER.start()
-
-
-def understand_scene_with_updates(image, question):
-    """
-    Ask Moondream using one managed session.
-
-    The model stays available for follow-up questions, then unloads after
-    an idle timeout or immediately before YOLO is run to protect Mac RAM.
-    """
-    completed = threading.Event()
-    result_data = {}
-    error_data = {}
-
-    progress_messages = [
-        "I'm still examining the image.",
-        "I'm checking the visual details carefully.",
-        "Almost there. I'm putting everything together.",
-        "I'm taking a closer look at the scene."
-    ]
-
-    def moondream_worker():
-        try:
-            print("[EDITH] Starting Moondream analysis...")
-
-            with _MOONDREAM_LOCK:
-                session = _get_moondream_session()
-                result_data["result"] = understand_scene(
-                    image,
-                    question=question,
-                    session=session
-                )
-                _schedule_moondream_unload()
-
-        except Exception as error:
-            error_data["error"] = error
-            error_data["traceback"] = traceback.format_exc()
-            close_moondream_session()
-
-        finally:
-            completed.set()
-
-    worker = threading.Thread(
-        target=moondream_worker,
-        name="EDITH-Moondream",
-        daemon=True
-    )
-    worker.start()
-
-    message_index = 0
-
-    while not completed.wait(timeout=15):
-        message = progress_messages[message_index % len(progress_messages)]
-        message_index += 1
-        print("[EDITH] Providing a progress update.")
-        speak(message)
-
-    worker.join()
-
-    if "error" in error_data:
-        print("[EDITH ERROR] Moondream analysis failed:")
-        print(error_data["traceback"])
-        raise RuntimeError(
-            "Moondream could not complete the visual analysis."
-        ) from error_data["error"]
-
-    return result_data["result"]
 
 
 def run_object_detection(image):
-    """Run YOLO only after releasing Moondream to limit memory pressure."""
-    with _MOONDREAM_LOCK:
-        close_moondream_session()
-        return vision.detect_objects(image)
-
-
-atexit.register(close_moondream_session)
+    """Run local YOLO object detection on one image."""
+    return vision.detect_objects(image)
 
 
 # ==========================================
@@ -694,29 +568,8 @@ def is_visual_question(command):
     )
 
 
-def build_visual_question_prompt(command):
-    """Build a grounded Moondream prompt for either a scene or specific query."""
-    normalised = command.lower().strip()
-
-    if any(phrase in normalised for phrase in _SCENE_DESCRIPTION_PHRASES):
-        return (
-            "Describe the scene in one or two concise sentences. "
-            "Identify only objects and details clearly visible in the image. "
-            "Do not give advice or recommendations. Do not invent details. "
-            "If something is unclear, say so."
-        )
-
-    return (
-        f"The user's question is: {command}\n"
-        "Answer that question directly using only details clearly visible "
-        "in this image. Do not guess, infer hidden details, or invent objects. "
-        "If the image does not provide enough evidence, say that you cannot "
-        "tell from this image. Keep the answer concise and conversational."
-    )
-
-
 def answer_live_visual_question(command, audio_data=None, precomputed_result=None):
-    """Prefer Gemini's live camera context; retain Moondream as local fallback."""
+    """Answer a visual question with Gemini; fall back to local YOLO objects."""
     if precomputed_result is not None or _GEMINI_ASSISTANT is not None:
         if answer_with_gemini(
             command,
@@ -725,22 +578,30 @@ def answer_live_visual_question(command, audio_data=None, precomputed_result=Non
         ):
             return
 
-    speak("Give me a moment. I'm checking the image.")
-    print("[EDITH] Answering a live visual question with Moondream:", command)
+    print("[EDITH] Gemini unavailable for a visual question; using YOLO:", command)
 
     try:
         image = capture_image()
-        result = understand_scene_with_updates(
-            image,
-            question=build_visual_question_prompt(command)
+        detections = run_object_detection(image).get("detections", [])
+
+        if not detections:
+            respond(
+                "I can't reach my main vision model right now, and I "
+                "couldn't identify any objects."
+            )
+            return
+
+        seen = []
+        for detection in detections:
+            name = detection["class_name"].replace("_", " ")
+            description = f"{name} {get_object_position(detection)}"
+            if description not in seen:
+                seen.append(description)
+
+        respond(
+            "I can't reach my main vision model right now, so I can only "
+            "list objects. I can see " + ", ".join(seen) + "."
         )
-        answer = result.get("scene_description", "").strip()
-
-        if not answer:
-            answer = "I couldn't determine that from the image."
-
-        print("[EDITH MOONDREAM] Answer:", answer)
-        respond(answer)
 
     except Exception as error:
         print("[EDITH ERROR] Visual question failed:", error)
@@ -748,7 +609,6 @@ def answer_live_visual_question(command, audio_data=None, precomputed_result=Non
             "I couldn't analyse the image. Please check the image source "
             "and try again."
         )
-
 
 
 def get_object_position(detection):
@@ -1669,7 +1529,6 @@ def run_text_mode():
 
     finally:
         close_gemini_live()
-        close_moondream_session()
         print("[EDITH] Desktop session ended.")
 
 
@@ -2246,7 +2105,6 @@ def main(vad_model):
 
         worker.join()
         close_gemini_live()
-        close_moondream_session()
 
         print("[EDITH] Audio system stopped.")
 
