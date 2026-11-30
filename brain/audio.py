@@ -16,6 +16,7 @@ import shutil
 
 import re
 from visual_event_memory import load_events, search_events, get_recent_events
+from object_search import extract_search_target
 from datetime import datetime, date
 from pathlib import Path
 from collections import deque
@@ -83,6 +84,10 @@ STOP_CHUNKS = 25
 # EDITH_WAKE_WORD=false. After a wake, follow-up commands are accepted
 # without repeating the phrase for EDITH_WAKE_WINDOW_SECONDS.
 WAKE_PHRASE = "hey edith"
+# Open-vocabulary object search ("find my keys") with YOLO-World.
+OPEN_VOCAB_ENABLED = os.getenv("EDITH_OPEN_VOCAB", "false").strip().lower() in (
+    "1", "true", "yes", "on"
+)
 WAKE_WORD_REQUIRED = os.getenv("EDITH_WAKE_WORD", "true").strip().lower() not in (
     "0", "false", "no", "off"
 )
@@ -658,6 +663,40 @@ def answer_live_visual_question(command, audio_data=None, precomputed_result=Non
             "I couldn't analyse the image. Please check the image source "
             "and try again."
         )
+
+
+def search_for_object(command):
+    """Find a named object with YOLO-World.
+
+    Returns True when EDITH answered. Returns False (so the caller can fall
+    back to Gemini) when open-vocab is off, the request is not an object
+    search, nothing was found, or the model could not run.
+    """
+    if not OPEN_VOCAB_ENABLED:
+        return False
+
+    target = extract_search_target(command)
+    if not target:
+        return False
+
+    print(f"[EDITH] Searching for '{target}' with YOLO-World...")
+
+    try:
+        image = capture_image()
+        detections = vision.detect_objects(image, custom_classes=[target]).get(
+            "detections", []
+        )
+    except Exception as error:
+        print("[EDITH] Open-vocabulary search failed:", error)
+        return False
+
+    if not detections:
+        print(f"[EDITH] YOLO-World did not find '{target}'.")
+        return False
+
+    best = max(detections, key=lambda item: item["confidence"])
+    respond(f"I can see {target} {get_object_position(best)}.")
+    return True
 
 
 def get_object_position(detection):
@@ -1522,6 +1561,9 @@ def process_command(text, audio_data=None, gemini_result=None):
     # COMMAND 3: SCENE DESCRIPTION
 
     # ==========================================
+
+    elif search_for_object(command):
+        pass
 
     elif is_visual_question(command):
 

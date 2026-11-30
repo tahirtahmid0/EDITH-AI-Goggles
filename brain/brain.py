@@ -45,6 +45,13 @@ CAMERA_HEIGHT = 480
 YOLO_CONFIDENCE = 0.30
 YOLO_IMAGE_SIZE = 640
 
+# Open-vocabulary detection (YOLO-World): find objects by name, without
+# retraining. Off by default because the first use downloads model files.
+OPEN_VOCAB_MODEL_NAME = "yolov8s-worldv2.pt"
+OPEN_VOCAB_MODEL_PATH = MODELS_DIR / "yolo" / OPEN_VOCAB_MODEL_NAME
+# Open-vocabulary scores are lower than closed-set YOLO scores.
+OPEN_VOCAB_CONFIDENCE = 0.15
+
 load_dotenv(BASE_DIR / ".env")
 
 CAMERA_URL = os.getenv("CAMERA_URL")
@@ -275,11 +282,34 @@ def capture_image():
 # YOLO OBJECT DETECTION
 # ==========================================
 
-def detect_objects(image):
+def load_open_vocab_model(class_names):
+    """Load YOLO-World and set the object names it should look for."""
+    from ultralytics import YOLOWorld
+
+    if not OPEN_VOCAB_MODEL_PATH.exists():
+        # Downloads the weights into models/yolo/ on first use.
+        from ultralytics.utils.downloads import attempt_download_asset
+
+        OPEN_VOCAB_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+        attempt_download_asset(OPEN_VOCAB_MODEL_PATH)
+
+    model = YOLOWorld(str(OPEN_VOCAB_MODEL_PATH))
+    model.set_classes(list(class_names))
+    return model
+
+
+def detect_objects(image, custom_classes=None):
+    """Detect objects with YOLO11n, or named objects with YOLO-World.
+
+    When custom_classes is a list of object names, the open-vocabulary model
+    searches only for those names.
+    """
 
     print("\n[EDITH] YOLO object detection stage")
 
-    if not YOLO_MODEL_PATH.exists():
+    open_vocab = bool(custom_classes)
+
+    if not open_vocab and not YOLO_MODEL_PATH.exists():
         raise FileNotFoundError(
             f"YOLO model not found: {YOLO_MODEL_PATH}"
         )
@@ -287,7 +317,11 @@ def detect_objects(image):
     device = get_device()
 
     print("[EDITH] Selected device:", device)
-    print("[EDITH] Loading YOLO11n...")
+    print(
+        "[EDITH] Loading YOLO-World for:" if open_vocab
+        else "[EDITH] Loading YOLO11n...",
+        ", ".join(custom_classes) if open_vocab else "",
+    )
 
     model = None
     results = None
@@ -295,7 +329,10 @@ def detect_objects(image):
 
     try:
 
-        model = YOLO(str(YOLO_MODEL_PATH))
+        if open_vocab:
+            model = load_open_vocab_model(custom_classes)
+        else:
+            model = YOLO(str(YOLO_MODEL_PATH))
 
         # Fix THOP / Python standard-library import collision.
         import thop
@@ -322,7 +359,7 @@ def detect_objects(image):
             source=pil_image,
             device=device,
             imgsz=YOLO_IMAGE_SIZE,
-            conf=YOLO_CONFIDENCE,
+            conf=OPEN_VOCAB_CONFIDENCE if open_vocab else YOLO_CONFIDENCE,
             verbose=False
         )
 
@@ -365,7 +402,7 @@ def detect_objects(image):
         # Save YOLO detections to visual memory.
         # Database errors must not interrupt object detection.
 
-        if CURRENT_MEMORY_ID is not None:
+        if CURRENT_MEMORY_ID is not None and not open_vocab:
 
             try:
 

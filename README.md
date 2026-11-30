@@ -414,6 +414,19 @@ Replace `CAMERA_IP` with the ESP32-CAM's actual local IP address. Leave `EDITH_I
 
 If Gemini is disabled or cannot connect, local command handlers remain available. Gemini-specific questions cannot use the cloud model until the connection is restored.
 
+### Open-vocabulary object search (optional)
+
+The standard YOLO11 model only knows 80 everyday object classes. With **YOLO-World**, EDITH can look for any object you name — "find my water bottle", "where is my fire extinguisher" — without retraining.
+
+```env
+EDITH_OPEN_VOCAB=true
+```
+
+- Run it once with internet access: the first search downloads `yolov8s-worldv2.pt` into `models/yolo/` and a text encoder (the Ultralytics library may install the CLIP package it needs).
+- If the object is found, EDITH reports its position (left/centre/right, top/middle/bottom). If it is not found or the model can't run, the request falls back to Gemini Live.
+- It uses more memory than YOLO11n and loads only for the duration of a search. Open-vocabulary detection is less certain than closed-set detection and can miss or confuse objects, so treat the answer as a hint.
+- Ultralytics models are licensed under AGPL-3.0, which matters if you ever distribute the project.
+
 ### Output modes
 
 The `EDITH_TTS_OUTPUT` setting supports:
@@ -483,6 +496,7 @@ Try these in desktop mode with `EDITH_IMAGE_PATH` pointing to a suitable image:
 | `What did you see earlier?` | Local visual memory |
 | `Did anything move?` | Visual event memory |
 | `Remember that my laptop is silver` | Explicit memory confirmation flow |
+| `Find my keys` / `Where is my water bottle?` | YOLO-World open-vocabulary search (if enabled), then Gemini Live if not found |
 | `Read this` / `What does the label say?` | Gemini Live, instructed to read visible text exactly |
 
 The exact result depends on image quality, camera angle, model capabilities, network conditions, and the availability of the relevant AI service.
@@ -657,6 +671,7 @@ The following are development goals, not claims that the features are already co
 - [x] SQLite conversation and visual memory.
 - [x] Gemini Live persistent-session integration.
 - [x] Standalone YOLO/ByteTrack visual event tracking.
+- [x] Open-vocabulary object search with YOLO-World (optional, `EDITH_OPEN_VOCAB`).
 - [ ] Improve intent-aware coordination between YOLO and Gemini.
 - [ ] Verify robust visual question answering across varied scenes.
 - [x] Complete the speaker/amplifier path and demonstrate spoken responses.
