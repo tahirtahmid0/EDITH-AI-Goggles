@@ -21,7 +21,7 @@ silero-vad>=6.0
 # Local speech-to-text fallback (used only if Gemini transcription fails).
 # Apple Silicon Macs use MLX Whisper; everything else uses faster-whisper.
 mlx-whisper; sys_platform == "darwin" and platform_machine == "arm64"
-faster-whisper; not (sys_platform == "darwin" and platform_machine == "arm64")
+faster-whisper; sys_platform != "darwin" or platform_machine != "arm64"
 
 # HTTP camera access and local configuration
 requests
