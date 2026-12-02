@@ -22,6 +22,7 @@ The system combines an **ESP32-CAM**, an **ESP32 DevKit with an I²S microphone*
 
 ## Contents
 
+- [Quick start (no hardware)](#quick-start-no-hardware)
 - [Highlights](#highlights)
 - [How the AI systems work together](#how-the-ai-systems-work-together)
 - [System architecture](#system-architecture)
@@ -39,7 +40,31 @@ The system combines an **ESP32-CAM**, an **ESP32 DevKit with an I²S microphone*
 - [Known limitations and verification status](#known-limitations-and-verification-status)
 - [Safety](#safety)
 - [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
 - [Acknowledgements](#acknowledgements)
+
+---
+
+## Quick start (no hardware)
+
+You do **not** need the ESP32 hardware to try EDITH. With Python 3.10–3.12 and a free [Gemini API key](https://aistudio.google.com/apikey), you can talk to it by typing:
+
+```bash
+git clone https://github.com/tahirtahmid0/EDITH-AI-Goggles.git
+cd EDITH-AI-Goggles
+python3 -m venv .venv && source .venv/bin/activate     # Windows: py -3.12 -m venv .venv ; .venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt -r requirements-gemini.txt
+cp .env.example .env                                   # Windows: copy .env.example .env
+```
+
+Edit `.env`: set `GEMINI_API_KEY`, and set `EDITH_IMAGE_PATH` to any photo on your computer (EDITH treats it as the camera view). Then:
+
+```bash
+python brain/main.py
+```
+
+Try `What can you see?` or `Describe my surroundings.` at the prompt. Linux users: first run `sudo apt install libportaudio2 espeak-ng`. Full instructions, the hardware build and troubleshooting are below.
 
 ---
 
@@ -289,7 +314,7 @@ EDITH-AI-Goggles/
 │   └── identity_manager.py      # Short-term visual identity matching
 ├── configs/
 │   └── trackers/                # ByteTrack configuration
-├── firmware/                    # ESP32 sketches (enter your own Wi-Fi details before flashing)
+├── firmware/                    # ESP32 sketches (copy secrets.h.example to secrets.h before flashing)
 ├── models/
 │   └── yolo/                    # Local YOLO model weights
 ├── memory/                      # Local database, images and event log
@@ -297,6 +322,7 @@ EDITH-AI-Goggles/
 ├── tests/
 │   ├── test_identity_manager.py
 │   └── test_visual_event_memory.py
+├── LICENSE                      # AGPL-3.0
 ├── requirements.txt
 ├── requirements-gemini.txt
 ├── .env.example                 # Configuration template
@@ -499,7 +525,7 @@ python brain/main.py
 
 The application loads Silero VAD, opens UDP port `5005`, and waits for microphone packets from the ESP32 DevKit. Allow Python through your firewall for incoming UDP on port `5005` when prompted (Windows Defender Firewall, macOS firewall, or `sudo ufw allow 5005/udp` on Linux).
 
-Before flashing `firmware/microphone/microphone.ino`, set `COMPUTER_IP` to your computer's local IP address (`ipconfig getifaddr en0` on macOS, `ipconfig` on Windows, `hostname -I` on Linux).
+Before flashing either sketch, copy `secrets.h.example` to `secrets.h` in the same firmware folder and fill in your Wi-Fi details (`secrets.h` is git-ignored, so credentials are never committed). The microphone sketch also needs `COMPUTER_IP`, your computer's local IP address (`ipconfig getifaddr en0` on macOS, `ipconfig` on Windows, `hostname -I` on Linux).
 
 ### Standalone visual tracking
 
@@ -733,6 +759,14 @@ The following are development goals, not claims that the features are already co
 EDITH was presented as a science-fair project and received **2nd place**. The demonstration brought together the wearable camera assembly, voice interaction, AI-based visual understanding, and the supporting software and hardware systems. The display-board photograph is included above; detailed component and power photographs will be added when available.
 
 ---
+
+## Contributing
+
+Issues and pull requests are welcome, especially reports from **Windows and Linux** users. When reporting a problem, include your operating system, Python version and the console output. Please never post API keys or Wi-Fi passwords.
+
+## License
+
+EDITH is released under the **GNU Affero General Public License v3.0** (see [LICENSE](LICENSE)). This was chosen because the project depends on Ultralytics YOLO, which is itself AGPL-3.0: if you modify EDITH and run it as a network service or distribute it, you must make your modified source available under the same terms.
 
 ## Acknowledgements
 

@@ -10,8 +10,8 @@
   Serial:      115200 baud
 
   IMPORTANT:
-  1. Enter your own Wi-Fi SSID and password below.
-  2. Do not share this sketch with real Wi-Fi credentials in it.
+  1. Copy secrets.h.example to secrets.h and enter your Wi-Fi details.
+  2. secrets.h is git-ignored, so your credentials are never committed.
   3. Select "AI Thinker ESP32-CAM" in Arduino IDE.
   4. Enable PSRAM if your Arduino board menu exposes that option.
 
@@ -28,8 +28,9 @@
 // WIFI CONFIGURATION
 // ============================================================
 
-const char* WIFI_SSID = "YOUR_WIFI_SSID";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
+// Credentials live in secrets.h (git-ignored). Copy secrets.h.example to
+// secrets.h in this folder and fill it in.
+#include "secrets.h"
 
 const unsigned long WIFI_RETRY_INTERVAL = 10000;
 

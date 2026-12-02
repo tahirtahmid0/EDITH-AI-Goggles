@@ -17,14 +17,10 @@
 // UDP: microphone audio to the computer running EDITH
 // ==========================================
 
-// WIFI DETAILS
-const char* WIFI_SSID = "YOUR_WIFI_SSID";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
-
-// COMPUTER RUNNING EDITH (macOS, Windows or Linux)
-// Use its local IP address: `ipconfig getifaddr en0` (macOS),
-// `ipconfig` (Windows) or `hostname -I` (Linux).
-const char* COMPUTER_IP = "192.168.1.100";
+// WIFI AND COMPUTER DETAILS
+// Defined in secrets.h (git-ignored): copy secrets.h.example to secrets.h in
+// this folder and fill in WIFI_SSID, WIFI_PASSWORD and COMPUTER_IP.
+#include "secrets.h"
 
 // MICROPHONE UDP PORT
 const uint16_t MIC_PORT = 5005;
