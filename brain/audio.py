@@ -21,13 +21,14 @@ from datetime import datetime, date
 from pathlib import Path
 from collections import deque
 from silero_vad import load_silero_vad
+import platform_utils
 from dotenv import load_dotenv
 
 # Load .env before any module-level os.getenv() calls below.
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 # ==========================================
-# EDITH - AUDIO OUTPUT (MACBOOK DEFAULT; ESP32 OPTIONAL)
+# EDITH - AUDIO OUTPUT (LOCAL SPEAKERS DEFAULT; ESP32 OPTIONAL)
 # ==========================================
 
 TTS_ESP32_IP = os.getenv("EDITH_ESP32_SPEAKER_IP", "10.0.100.41")
@@ -39,11 +40,11 @@ TTS_SAMPLE_WIDTH = 2  # 16-bit PCM
 
 TTS_PACKET_BYTES = 640  # 20 ms of audio
 
-FFMPEG_PATH = os.getenv("FFMPEG_PATH") or shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+FFMPEG_PATH = platform_utils.find_ffmpeg()
 
 # ==========================================
 # EDITH - SILERO AUTOMATIC LISTENING
-# MacBook microphone -> SILERO VAD -> transcription
+# Computer microphone / ESP32 mic -> SILERO VAD -> transcription
 # ==========================================
 
 
@@ -146,12 +147,11 @@ pending_explicit_memory = None
 # Track the last time the user was active
 last_activity_time = time.monotonic()
 
-os.environ["PATH"] = (
-    "/opt/homebrew/bin:"
-    + os.environ.get("PATH", "")
-)
+if platform_utils.IS_MACOS:
+    # GUI launchers on macOS often omit Homebrew from PATH.
+    os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "")
 
-print("[EDITH] FFmpeg location: /opt/homebrew/bin/ffmpeg")
+print(f"[EDITH] FFmpeg location: {FFMPEG_PATH}")
 
 torch.set_num_threads(1)
 
@@ -178,15 +178,11 @@ def speak(text):
             return
 
         if output_mode == "local":
-            subprocess.run(
-                ["/usr/bin/say", text],
-                check=True,
-                timeout=60
-            )
+            platform_utils.speak_locally(text, timeout=60)
             return
 
         # ======================================
-        # GENERATE SPEECH USING MACOS TTS
+        # GENERATE SPEECH USING THE OS TEXT-TO-SPEECH ENGINE
         # ======================================
 
         TEMP_DIR.mkdir(parents=True, exist_ok=True)
@@ -196,19 +192,10 @@ def speak(text):
             dir=TEMP_DIR
         ) as temporary_directory:
 
-            audio_path = Path(temporary_directory) / "speech.aiff"
-
             print("[EDITH TTS] Generating speech...")
 
-            subprocess.run(
-                [
-                    "/usr/bin/say",
-                    "-o",
-                    str(audio_path),
-                    text
-                ],
-                check=True,
-                timeout=30
+            audio_path = platform_utils.synthesize_speech_to_file(
+                text, Path(temporary_directory)
             )
 
             # ======================================
@@ -339,12 +326,7 @@ def play_gemini_audio(audio_data):
                 wav.writeframes(audio_data)
 
             if output_mode == "local":
-                subprocess.run(
-                    ["/usr/bin/afplay", str(wav_path)],
-                    check=True,
-                    timeout=90,
-                )
-                return True
+                return platform_utils.play_wav(wav_path, timeout=90)
 
             conversion = subprocess.run(
                 [
@@ -1585,12 +1567,12 @@ def process_command(text, audio_data=None, gemini_result=None):
 
 
 def run_text_mode():
-    """Run EDITH from the Mac terminal without microphone or ESP32 hardware."""
+    """Run EDITH from the terminal without microphone or ESP32 hardware."""
     os.environ.setdefault("EDITH_TTS_OUTPUT", "local")
     start_gemini_live()
 
     print("\n========================================")
-    print("       EDITH MAC DESKTOP MODE")
+    print("       EDITH DESKTOP MODE")
     print("========================================")
     print("Type a command as if you were speaking to EDITH.")
     print("Set EDITH_IMAGE_PATH in .env to use a local image.")
@@ -1698,6 +1680,54 @@ def transcribe_with_gemini(audio_data):
     return transcript
 
 
+_WHISPER_PROMPT = (
+    "EDITH is the name of an AI assistant. "
+    "Common commands include describe what you can see, "
+    "what can you see, and identify objects."
+)
+
+
+def load_local_whisper():
+    """Return a function wav_path -> {"text": ...}, or None if unavailable."""
+    import platform
+
+    if sys.platform == "darwin" and platform.machine() == "arm64":
+        try:
+            import mlx_whisper
+
+            print("[EDITH] Whisper fallback ready (MLX).")
+            return lambda path: mlx_whisper.transcribe(
+                path,
+                path_or_hf_repo=MODEL,
+                language="en",
+                task="transcribe",
+                initial_prompt=_WHISPER_PROMPT,
+            )
+        except Exception as error:
+            print("[EDITH] MLX Whisper unavailable, trying faster-whisper:", error)
+
+    try:
+        from faster_whisper import WhisperModel
+
+        model = WhisperModel(
+            os.getenv("EDITH_WHISPER_MODEL", "base.en"),
+            device="cpu",
+            compute_type="int8",
+        )
+
+        def transcribe(path):
+            segments, _ = model.transcribe(
+                path, language="en", initial_prompt=_WHISPER_PROMPT
+            )
+            return {"text": " ".join(segment.text.strip() for segment in segments)}
+
+        print("[EDITH] Whisper fallback ready (faster-whisper).")
+        return transcribe
+    except Exception as error:
+        print("[EDITH] Whisper fallback unavailable:", error)
+        return None
+
+
 _GEMINI_TRANSCRIPTION_CLIENT = None
 
 
@@ -1706,15 +1736,10 @@ def transcription_worker():
 
     print("[EDITH] Speech recognition worker started.")
 
-    # Whisper remains available as a fallback if Gemini transcription fails.
-    try:
-        import mlx_whisper
-        whisper_available = True
-        print("[EDITH] Whisper fallback engine ready.")
-    except Exception as error:
-        mlx_whisper = None
-        whisper_available = False
-        print("[EDITH] Whisper fallback unavailable:", error)
+    # Local Whisper remains available as a fallback if Gemini transcription fails.
+    # Apple Silicon uses MLX Whisper; every other platform uses faster-whisper.
+    local_transcribe = load_local_whisper()
+    whisper_available = local_transcribe is not None
 
     while True:
         try:
@@ -1746,17 +1771,7 @@ def transcription_worker():
                     wav_path = save_wav(audio_data)
                     print("[EDITH] Falling back to Whisper transcription...")
                     transcription_start = time.time()
-                    result = mlx_whisper.transcribe(
-                        str(wav_path),
-                        path_or_hf_repo=MODEL,
-                        language="en",
-                        task="transcribe",
-                        initial_prompt=(
-                            "EDITH is the name of an AI assistant. "
-                            "Common commands include describe what you can see, "
-                            "what can you see, and identify objects."
-                        ),
-                    )
+                    result = local_transcribe(str(wav_path))
                     text = normalize_transcription(str(result.get("text") or "").strip())
                     if not text:
                         print("[EDITH] Whisper returned no usable words.")
@@ -1885,13 +1900,13 @@ def main(vad_model):
 
     start_gemini_live()
 
-    # Use the MacBook's built-in microphone directly. This bypasses the
+    # Use the computer's microphone directly. This bypasses the
     # ESP32/INMP441 UDP path while keeping the existing VAD/transcription flow.
     try:
         import sounddevice as sd
     except ImportError as error:
         raise RuntimeError(
-            "Mac microphone input requires sounddevice. Install it with: "
+            "Microphone input requires sounddevice. Install it with: "
             "python -m pip install sounddevice"
         ) from error
 
@@ -1905,11 +1920,12 @@ def main(vad_model):
         input_stream.start()
     except Exception as error:
         raise RuntimeError(
-            "Could not open the MacBook microphone. Check macOS microphone "
-            "permission for Terminal/your IDE and the selected input device."
+            "Could not open the computer microphone. Check your operating "
+            "system's microphone permission for your terminal/IDE and the "
+            "selected input device (on Linux you may also need libportaudio2)."
         ) from error
 
-    print("[EDITH] MacBook microphone ready (16 kHz, mono, 16-bit PCM).")
+    print("[EDITH] Computer microphone ready (16 kHz, mono, 16-bit PCM).")
 
     worker = threading.Thread(
         target=transcription_worker,
@@ -1924,7 +1940,7 @@ def main(vad_model):
         print(f'[EDITH] Say "{WAKE_PHRASE.title()}" before a command.')
     else:
         print("[EDITH] Wake phrase disabled; recognised speech is processed directly.")
-    print("[EDITH] Listening continuously through the MacBook microphone.")
+    print("[EDITH] Listening continuously through the computer microphone.")
 
     # ======================================
     # LISTENING STATE
@@ -1940,7 +1956,7 @@ def main(vad_model):
     current_utterance = []
 
     
-    # Capture the first five seconds of raw Mac microphone PCM for diagnostics.
+    # Capture the first five seconds of raw microphone PCM for diagnostics.
     debug_capture = bytearray()
     debug_capture_target_bytes = SAMPLE_RATE * SAMPLE_WIDTH * 5
     debug_capture_saved = False
@@ -2006,7 +2022,7 @@ def main(vad_model):
                 if overflowed:
                     print("[EDITH MIC] Input overflow; one audio block may have been dropped.")
             except Exception as error:
-                print("[EDITH MIC ERROR] Could not read Mac microphone:", error)
+                print("[EDITH MIC ERROR] Could not read computer microphone:", error)
                 time.sleep(0.1)
                 continue
 
@@ -2036,7 +2052,7 @@ def main(vad_model):
                         debug_capture_saved = True
                         print("[EDITH MIC DIAGNOSTIC] Could not save raw recording:", error)
 
-            # Measure Mac microphone PCM before filtering.
+            # Measure microphone PCM before filtering.
             raw_samples = struct.unpack(
                 "<" + "h" * CHUNK_SAMPLES,
                 audio_chunk

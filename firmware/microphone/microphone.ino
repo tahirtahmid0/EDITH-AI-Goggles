@@ -14,15 +14,17 @@
 // Arduino-ESP32 4.0.0
 //
 // I2S 0: INMP441 microphone
-// UDP: microphone audio to MacBook
+// UDP: microphone audio to the computer running EDITH
 // ==========================================
 
 // WIFI DETAILS
 const char* WIFI_SSID = "YOUR_WIFI_SSID";
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 
-// MACBOOK DETAILS
-const char* MAC_IP = "172.20.10.4";
+// COMPUTER RUNNING EDITH (macOS, Windows or Linux)
+// Use its local IP address: `ipconfig getifaddr en0` (macOS),
+// `ipconfig` (Windows) or `hostname -I` (Linux).
+const char* COMPUTER_IP = "192.168.1.100";
 
 // MICROPHONE UDP PORT
 const uint16_t MIC_PORT = 5005;
@@ -152,7 +154,7 @@ void microphoneTask(void* parameter) {
 
     bool success = false;
 
-    if (micUdp.beginPacket(MAC_IP, MIC_PORT)) {
+    if (micUdp.beginPacket(COMPUTER_IP, MIC_PORT)) {
 
       size_t bytesWritten = micUdp.write(
         (uint8_t*)audioSamples,

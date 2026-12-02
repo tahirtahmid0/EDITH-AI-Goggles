@@ -6,15 +6,15 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/status-science%20fair%20-%202nd%20place-brightgreen" alt="Project status: science fair second place">
-  <img src="https://img.shields.io/badge/python-3.12-blue" alt="Python 3.12">
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Apple%20Silicon-lightgrey" alt="macOS Apple Silicon">
+  <img src="https://img.shields.io/badge/python-3.10%E2%80%933.12-blue" alt="Python 3.10 to 3.12">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows and Linux">
   <img src="https://img.shields.io/badge/vision-YOLO11%20%2B%20Gemini-green" alt="YOLO11 and Gemini">
   <img src="https://img.shields.io/badge/conversation-Gemini%20Live-4285F4" alt="Gemini Live">
 </p>
 
 EDITH is an experimental smart-glasses project designed to let a wearer ask questions about the world around them, interact with an AI assistant, and build a record of selected visual events and memories.
 
-The system combines an **ESP32-CAM**, an **ESP32 DevKit with an I²S microphone**, and a **Mac-based Python application**. The computer handles AI inference, speech processing, conversation routing, and persistent memory. Gemini Live provides cloud-based conversational and visual understanding, while YOLO provides fast, local object detection.
+The system combines an **ESP32-CAM**, an **ESP32 DevKit with an I²S microphone**, and a **Python application that runs on macOS, Windows or Linux**. The computer handles AI inference, speech processing, conversation routing, and persistent memory. Gemini Live provides cloud-based conversational and visual understanding, while YOLO provides fast, local object detection.
 
 > **Project status:** Working student-built prototype; demonstrated at a science fair and awarded **2nd place**. EDITH remains an experimental system, not a certified assistive, safety, medical, or navigation device.
 
@@ -49,11 +49,11 @@ The system combines an **ESP32-CAM**, an **ESP32 DevKit with an I²S microphone*
 - **Continuous visual context** — EDITH sends camera frames to Gemini Live at approximately one frame per second.
 - **YOLO11 object detection** — identifies supported object classes and estimates their positions in the image.
 - **Local fallback** — if Gemini is unavailable, EDITH falls back to listing objects with YOLO.
-- **Voice interaction pipeline** — ESP32 microphone audio is transported to the Mac, segmented with Silero VAD, and transcribed with Whisper.
-- **Two output paths** — local macOS speech output during desktop development, and a UDP/I²S path prepared for the ESP32 speaker.
+- **Voice interaction pipeline** — ESP32 microphone audio is transported to the computer, segmented with Silero VAD, and transcribed with Gemini (with a local Whisper fallback).
+- **Two output paths** — local speech output (macOS, Windows or Linux) during desktop development, and a UDP/I²S path prepared for the ESP32 speaker.
 - **Persistent SQLite memory** — stores conversations, visual-memory records, and explicit user-approved memories.
 - **Visual event tracking** — YOLO tracking and ByteTrack produce timestamped object appearance, movement, and disappearance events.
-- **Mac-only development mode** — test the conversational pipeline with a local image without requiring the ESP32-CAM, microphone, or speaker hardware.
+- **Desktop mode (no hardware needed)** — on any operating system, test the conversational pipeline with a local image without requiring the ESP32-CAM, microphone, or speaker hardware.
 
 ## How the AI systems work together
 
@@ -86,7 +86,7 @@ When enabled and connected, Gemini Live handles general conversation and current
 
 Moondream was removed to cut memory use and fragile dependencies. If Gemini is unavailable, EDITH answers visual questions by listing objects found by YOLO, and says plainly that it is only listing objects.
 
-**Important:** this is the routing implemented in the current code. The Mac has limited unified memory, so only YOLO runs locally.
+**Important:** this is the routing implemented in the current code. The project was developed on a memory-limited laptop, so only YOLO runs locally.
 
 ### Current command-routing flow
 
@@ -107,11 +107,11 @@ flowchart TD
 
 ## System architecture
 
-The prototype separates sensor transport from the AI application. The ESP32 boards handle camera, microphone, and speaker I/O. The Mac runs Python, model inference, speech processing, and memory.
+The prototype separates sensor transport from the AI application. The ESP32 boards handle camera, microphone, and speaker I/O. The computer runs Python, model inference, speech processing, and memory.
 
 ```mermaid
 flowchart TD
-    CAM["AI-Thinker ESP32-CAM"] -->|"Wi-Fi / HTTP MJPEG stream or capture"| MAC["MacBook · EDITH Python application"]
+    CAM["AI-Thinker ESP32-CAM"] -->|"Wi-Fi / HTTP MJPEG stream or capture"| MAC["Computer · EDITH Python application"]
     MIC["INMP441 I²S microphone"] --> DEV["ESP32 DevKit V1"]
     DEV -->|"UDP · port 5005 · PCM"| MAC
 
@@ -123,7 +123,7 @@ flowchart TD
     ROUTER <--> MEM
     ROUTER <--> EVENTS
 
-    MAC -->|"macOS speech"| LOCAL["Local audio output"]
+    MAC -->|"OS speech / audio"| LOCAL["Local audio output"]
     MAC -->|"UDP · port 5006 · PCM"| DEV
     DEV -->|"I²S"| AMP["MAX98357A amplifier"]
     AMP --> SPK["Speaker"]
@@ -138,7 +138,7 @@ flowchart TD
 | Microphone input | INMP441 → ESP32 DevKit → UDP `5005` → Silero VAD → Whisper |
 | Gemini audio request | Recognised utterance's original 16 kHz PCM audio → Gemini Live |
 | Local visual analysis | Captured image → YOLO11 |
-| Speaker output | Mac → UDP `5006` → ESP32 DevKit → I²S → amplifier → speaker |
+| Speaker output | Computer → UDP `5006` → ESP32 DevKit → I²S → amplifier → speaker |
 | Memory | Python application → SQLite database, image files, and JSONL event log |
 
 The live Gemini camera reader and the local image-capture path are separate readers of the configured image source. For a real camera, the project uses the camera stream for Gemini Live and the configured capture endpoint for local analysis.
@@ -240,13 +240,13 @@ The Python application uses `CAMERA_URL` for local image capture. Gemini Live ca
 
 | Technology | Purpose |
 |---|---|
-| Python 3.12 | Main application runtime |
+| Python 3.10–3.12 | Main application runtime |
 | PyTorch | Local model runtime |
 | Ultralytics YOLO | Object detection and tracking |
 | YOLO11n | Main object-detection model |
 | YOLO11s | Separate visual-tracking model |
 | Gemini Live API | Persistent conversational and visual AI |
-| MLX Whisper | Speech-to-text on Apple Silicon |
+| MLX Whisper / faster-whisper | Local speech-to-text fallback (MLX on Apple Silicon, faster-whisper elsewhere) |
 | Silero VAD | Voice activity detection |
 | SQLite | Structured local memory |
 | Pillow | Image loading and conversion |
@@ -254,9 +254,20 @@ The Python application uses `CAMERA_URL` for local image capture. Gemini Live ca
 | python-dotenv | Local environment configuration |
 | Google GenAI SDK | Gemini Live API client |
 
-### Development environment
+### Supported platforms
 
-The primary development machine is an Apple MacBook Pro with an M1 chip and 8 GB of unified memory. Local inference uses Apple Metal Performance Shaders (MPS) when available and falls back to CPU otherwise.
+EDITH runs on **macOS, Windows 10/11 and Linux**. It was developed on an Apple MacBook Pro (M1, 8 GB), but nothing in the project requires a Mac.
+
+| Feature | macOS | Windows | Linux |
+|---|---|---|---|
+| Typed desktop mode + Gemini | ✅ | ✅ | ✅ |
+| Local speech output | `say` (built in) | PowerShell / System.Speech (built in) | `espeak-ng` (install) |
+| Gemini audio playback | `afplay` (built in) | `winsound` (built in) | `paplay` / `aplay` / `ffplay` |
+| Local Whisper fallback | MLX Whisper (Apple Silicon) | faster-whisper | faster-whisper |
+| YOLO acceleration | MPS (Apple Silicon) | CUDA (NVIDIA) or CPU | CUDA (NVIDIA) or CPU |
+| FFmpeg | only for the ESP32 speaker path | same | same |
+
+The PyTorch device is chosen automatically (CUDA, then MPS, then CPU). Set `EDITH_DEVICE=cpu` in `.env` to force one.
 
 ---
 
@@ -298,7 +309,7 @@ EDITH-AI-Goggles/
 The following files and directories may contain secrets, personal data, or large generated assets and should remain untracked:
 
 - `.env` and files containing API keys or Wi-Fi credentials.
-- Virtual environments such as `.venv312/`.
+- Virtual environments such as `.venv/`.
 - SQLite databases and personal conversation history.
 - Saved images, camera captures, and audio recordings.
 - Generated logs and temporary files.
@@ -317,33 +328,48 @@ git clone git@github.com:tahirtahmid0/EDITH-AI-Goggles.git
 cd EDITH-AI-Goggles
 ```
 
-### 2. Create and activate the Python environment
+### 2. Install system prerequisites
 
-On macOS with Python 3.12 installed:
+| | macOS | Windows | Linux (Debian/Ubuntu) |
+|---|---|---|---|
+| Python 3.10–3.12 | `brew install python@3.12` | [python.org](https://www.python.org/downloads/) (tick "Add to PATH") | `sudo apt install python3 python3-venv python3-pip` |
+| Audio libraries | none | none | `sudo apt install libportaudio2 espeak-ng alsa-utils` |
+| FFmpeg *(only for `EDITH_TTS_OUTPUT=esp32`)* | `brew install ffmpeg` | `winget install ffmpeg` | `sudo apt install ffmpeg` |
+
+You also need a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
+
+### 3. Create and activate the Python environment
+
+**macOS / Linux**
 
 ```bash
-python3.12 -m venv .venv312
-source .venv312/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install --upgrade pip
 ```
 
-### 3. Install the main dependencies
+**Windows (PowerShell)**
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+```
+
+If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process RemoteSigned` first.
+
+### 4. Install the Python dependencies
 
 ```bash
 python -m pip install -r requirements.txt
-```
-
-### 4. Install Gemini Live dependencies
-
-Gemini Live is kept in a separate requirements file:
-
-```bash
 python -m pip install -r requirements-gemini.txt
 ```
 
+Gemini Live has its own requirements file. `requirements.txt` picks MLX Whisper on Apple Silicon and faster-whisper everywhere else. For an NVIDIA GPU, install the CUDA build of PyTorch first using the selector at [pytorch.org](https://pytorch.org/get-started/locally/).
+
 ### 5. Configure environment variables
 
-Copy the template and edit it: `cp .env.example .env`. Add the settings needed for your chosen mode; examples are provided below.
+Copy the template (`cp .env.example .env` on macOS/Linux, `copy .env.example .env` on Windows) and edit it. Add the settings needed for your chosen mode; examples are provided below.
 
 ### 6. Add model weights
 
@@ -363,7 +389,7 @@ models/yolo/yolo11s.pt
 
 ### 7. Check the camera connection
 
-For the ESP32-CAM setup, confirm that the Mac can reach the camera's configured capture endpoint and MJPEG stream on the local network.
+For the ESP32-CAM setup, confirm that your computer can reach the camera's configured capture endpoint and MJPEG stream on the local network.
 
 ---
 
@@ -371,7 +397,7 @@ For the ESP32-CAM setup, confirm that the Mac can reach the camera's configured 
 
 EDITH reads configuration from the repository-root `.env` file. Keep that file private and out of Git.
 
-### Mac-only desktop mode
+### Desktop mode (no hardware)
 
 This mode is intended for development when the ESP32-CAM, microphone, and speaker are unavailable. It accepts typed commands in the terminal and can use a local image as its camera source.
 
@@ -387,7 +413,7 @@ EDITH_IMAGE_PATH=/absolute/path/to/test.jpg
 ```
 
 - `EDITH_DESKTOP_MODE=true` selects the terminal text-command loop.
-- `EDITH_TTS_OUTPUT=local` uses macOS local speech output.
+- `EDITH_TTS_OUTPUT=local` speaks through this computer's speakers (macOS `say`, Windows System.Speech, or Linux `espeak-ng`). If no engine is found, EDITH prints a hint and continues silently.
 - `EDITH_GEMINI_LIVE_ENABLED=true` enables the Gemini Live integration.
 - `GEMINI_API_KEY` is your private Google AI API key.
 - `GEMINI_LIVE_MODEL` selects the Live API model configured for the project.
@@ -395,7 +421,7 @@ EDITH_IMAGE_PATH=/absolute/path/to/test.jpg
 
 ### ESP32 hardware mode
 
-For the wearable/camera/microphone path with audio played through the MacBook speakers, use settings similar to:
+For the wearable/camera/microphone path with audio played through your computer's speakers, use settings similar to:
 
 ```env
 EDITH_DESKTOP_MODE=false
@@ -410,7 +436,7 @@ CAMERA_URL=http://CAMERA_IP/capture
 # CAMERA_STREAM_URL=http://CAMERA_IP:81/stream
 ```
 
-Replace `CAMERA_IP` with the ESP32-CAM's actual local IP address. Leave `EDITH_IMAGE_PATH` unset when using the physical camera. The ESP32 microphone and camera still communicate with the Mac over the network. The MAX98357A speaker output is not used when `EDITH_TTS_OUTPUT=local`.
+Replace `CAMERA_IP` with the ESP32-CAM's actual local IP address. Leave `EDITH_IMAGE_PATH` unset when using the physical camera. The ESP32 microphone and camera still communicate with the computer over the network. The MAX98357A speaker output is not used when `EDITH_TTS_OUTPUT=local`.
 
 If Gemini is disabled or cannot connect, local command handlers remain available. Gemini-specific questions cannot use the cloud model until the connection is restored.
 
@@ -433,7 +459,7 @@ The `EDITH_TTS_OUTPUT` setting supports:
 
 | Value | Behaviour |
 |---|---|
-| `local` | Plays Gemini's native generated audio through the MacBook speakers; local text-to-speech is used when no Gemini audio is available |
+| `local` | Plays Gemini's native generated audio through this computer's speakers; local text-to-speech is used when no Gemini audio is available |
 | `esp32` | Sends audio to the ESP32 speaker path |
 | `console`, `silent`, `none`, `off` | Suppresses speech playback |
 
@@ -444,10 +470,14 @@ The `EDITH_TTS_OUTPUT` setting supports:
 Activate the virtual environment first:
 
 ```bash
-source .venv312/bin/activate
+# macOS / Linux
+source .venv/bin/activate
+
+# Windows PowerShell
+.venv\\Scripts\\Activate.ps1
 ```
 
-### Mac-only text mode
+### Desktop text mode
 
 Set `EDITH_DESKTOP_MODE=true` in `.env`, then run:
 
@@ -467,7 +497,9 @@ Set `EDITH_DESKTOP_MODE=false`, configure the ESP32 network and audio settings, 
 python brain/main.py
 ```
 
-The application loads Silero VAD, opens UDP port `5005`, and waits for microphone packets from the ESP32 DevKit.
+The application loads Silero VAD, opens UDP port `5005`, and waits for microphone packets from the ESP32 DevKit. Allow Python through your firewall for incoming UDP on port `5005` when prompted (Windows Defender Firewall, macOS firewall, or `sudo ufw allow 5005/udp` on Linux).
+
+Before flashing `firmware/microphone/microphone.ino`, set `COMPUTER_IP` to your computer's local IP address (`ipconfig getifaddr en0` on macOS, `ipconfig` on Windows, `hostname -I` on Linux).
 
 ### Standalone visual tracking
 
@@ -477,7 +509,7 @@ The tracking engine is a separate program from the main conversational applicati
 python -m brain.visual_tracking
 ```
 
-It reads the configured camera MJPEG stream, runs YOLO tracking, and appends events to the local JSONL event log. Tracking is configured conservatively for the M1 system; it is not automatically started by the main text-command mode.
+It reads the configured camera MJPEG stream, runs YOLO tracking, and appends events to the local JSONL event log. Tracking is configured conservatively (3 frames per second); it is not automatically started by the main text-command mode.
 
 ---
 
@@ -542,7 +574,7 @@ Gemini Live is a cloud service. Camera frames and requests sent to Gemini are tr
 
 ## Performance notes
 
-The primary development computer has an Apple M1 chip and 8 GB of unified memory. Local machine-learning workloads share that memory with macOS and other applications.
+The primary development computer has an Apple M1 chip and 8 GB of unified memory, so the defaults are conservative and should run on modest hardware. Local machine-learning workloads share memory with the operating system and other applications.
 
 To reduce memory pressure:
 
@@ -571,7 +603,7 @@ For an end-to-end hardware check, test each path separately:
 3. Gemini Live session startup and camera-grounded question answering.
 4. YOLO detection using a captured frame.
 5. Local YOLO fallback when Gemini is unavailable.
-6. Microphone audio transport and Whisper transcription.
+6. Microphone audio transport and speech transcription.
 7. Speaker UDP reception and physical audio playback.
 8. SQLite memory saving and retrieval.
 9. Visual tracking event creation and retrieval.
@@ -584,7 +616,7 @@ This project is actively developed. The following distinctions are important:
 
 | Area | Current status |
 |---|---|
-| Mac-only typed command mode | Tested |
+| Desktop typed command mode | Tested on macOS; Windows/Linux support is new and needs community testing |
 | Gemini Live persistent connection | Tested during desktop development |
 | Gemini Live camera-frame transmission | Tested during desktop development |
 | Gemini visual question response | Tested with a local image; answer quality still being improved |
@@ -626,7 +658,7 @@ A successful connection or a log stating that frames were sent does not, by itse
 
 **The camera is unreachable**
 
-- Confirm that the Mac and ESP32-CAM are on the same network.
+- Confirm that your computer and the ESP32-CAM are on the same network.
 - Check the camera's current IP address.
 - Test the configured `/capture` endpoint and MJPEG stream endpoint separately.
 - Verify that the firmware's ports match the Python configuration.
@@ -635,9 +667,24 @@ A successful connection or a log stating that frames were sent does not, by itse
 
 - Confirm the microphone wiring and I²S pin assignments.
 - Confirm that the DevKit sends 16 kHz, 16-bit mono PCM packets to UDP port `5005`.
-- Check the Mac's local network/firewall configuration.
+- Check your firewall allows incoming UDP on port `5005`, and that `COMPUTER_IP` in the microphone firmware is your computer's current IP.
 
-**The speaker is silent**
+**No speech output on my computer**
+
+- Linux: `sudo apt install espeak-ng alsa-utils`.
+- Windows: make sure PowerShell is available and a default audio output is selected.
+- Use `EDITH_TTS_OUTPUT=silent` to disable audio and read responses in the terminal.
+
+**Microphone or `sounddevice` errors**
+
+- Linux: `sudo apt install libportaudio2`.
+- Grant your terminal/IDE microphone permission (macOS: System Settings → Privacy & Security; Windows: Settings → Privacy → Microphone).
+
+**`ffmpeg` not found**
+
+- FFmpeg is only used for the ESP32 speaker path. Install it (see step 2) or set `FFMPEG_PATH` in `.env`.
+
+**The ESP32 speaker is silent**
 
 - Confirm that the ESP32 DevKit is listening on UDP port `5006`.
 - Check `EDITH_ESP32_SPEAKER_IP` in `.env` matches the DevKit's current IP address.

@@ -1,12 +1,14 @@
 # EDITH AI Goggles - main Python dependencies
-# Target environment: Python 3.12 on macOS Apple Silicon (M1).
+# Works on macOS (Apple Silicon or Intel), Windows 10/11 and Linux.
+# Python 3.10 - 3.12 recommended (3.12 is what EDITH was developed on).
 #
-# The PyTorch / Torchvision pair below is the working combination
-# previously verified in EDITH's original .venv312 environment.
+# Note: on Windows/Linux, `pip install torch` installs a CPU build by default,
+# which is fine for EDITH. For an NVIDIA GPU, install the CUDA build first
+# using the selector at https://pytorch.org/get-started/locally/
 
 # Core computer-vision and ML runtime
-torch==2.14.1
-torchvision==0.29.1
+torch>=2.4
+torchvision>=0.19
 ultralytics
 thop
 numpy
@@ -14,8 +16,12 @@ Pillow>=11.0.0
 
 # Audio processing
 sounddevice
-silero-vad==6.2.3
-mlx-whisper
+silero-vad>=6.0
+
+# Local speech-to-text fallback (used only if Gemini transcription fails).
+# Apple Silicon Macs use MLX Whisper; everything else uses faster-whisper.
+mlx-whisper; sys_platform == "darwin" and platform_machine == "arm64"
+faster-whisper; not (sys_platform == "darwin" and platform_machine == "arm64")
 
 # HTTP camera access and local configuration
 requests

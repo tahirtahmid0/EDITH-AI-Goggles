@@ -24,6 +24,7 @@ if str(BRAIN_DIR) not in sys.path:
     sys.path.insert(0, str(BRAIN_DIR))
 
 import memory
+import platform_utils
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -76,16 +77,12 @@ TEMP_DIR.mkdir(parents=True, exist_ok=True)
 
 def get_device():
 
-    if torch.backends.mps.is_available():
-        return "mps"
-
-    return "cpu"
+    return platform_utils.get_torch_device()
 
 
 def synchronize_device(device):
 
-    if device == "mps":
-        torch.mps.synchronize()
+    platform_utils.synchronize_torch_device(device)
 
 
 # ==========================================
@@ -96,8 +93,7 @@ def release_torch_memory(device):
 
     gc.collect()
 
-    if device == "mps":
-        torch.mps.empty_cache()
+    platform_utils.empty_torch_cache(device)
 
 
 # ==========================================

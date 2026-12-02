@@ -26,16 +26,18 @@ from ultralytics import YOLO
 if __package__:
     from .gemini_live import get_camera_stream_url, iter_mjpeg_frames
     from .identity_manager import IdentityManager
+    from .platform_utils import get_torch_device
 else:
     from gemini_live import get_camera_stream_url, iter_mjpeg_frames
     from identity_manager import IdentityManager
+    from platform_utils import get_torch_device
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_PATH = BASE_DIR / "models" / "yolo" / "yolo11s.pt"
 EVENTS_PATH = BASE_DIR / "memory" / "visual_tracking_events.jsonl"
 
-# Start conservatively on the M1; increase only after checking performance.
+# Start conservatively; increase only after checking performance.
 TRACKING_FPS = 3.0
 IMAGE_SIZE = 640
 CONFIDENCE = 0.15
@@ -90,7 +92,7 @@ class VisualTracker:
             source=image,
             persist=True,
             tracker=str(TRACKER_CONFIG),
-            device="mps" if torch.backends.mps.is_available() else "cpu",
+            device=get_torch_device(),
             imgsz=IMAGE_SIZE,
             conf=CONFIDENCE,
             verbose=False,
@@ -243,7 +245,7 @@ def run() -> None:
     if not MODEL_PATH.is_file():
         raise FileNotFoundError(f"YOLO weights not found: {MODEL_PATH}")
 
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
+    device = get_torch_device()
     stream_url = get_camera_stream_url()
     stop_event = Event()
     interval = 1.0 / TRACKING_FPS

@@ -31,8 +31,10 @@ memory/images/
 .idea/
 .vscode/
 
-# macOS
+# OS files
 .DS_Store
+Thumbs.db
+Desktop.ini
 
 # Audio testing
 *.wav
